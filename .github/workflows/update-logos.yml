@@ -1,0 +1,36 @@
+name: Actualizar Logos MySpotube
+on:
+  push:
+    paths: [ ".github/workflows/update-logos.yml" ]
+permissions:
+  contents: write
+jobs:
+  build-logos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Reemplazar todos los iconos y logos internos
+        run: |
+          sudo apt-get update && sudo apt-get install -y librsvg2-bin imagemagick
+          rsvg-convert -w 512 -h 512 androidApp/src/main/res/raw/custom_logo.svg -o logo.png
+          find androidApp/src/main/res composeApp/src -type f \( -iname "*ic_launcher*.png" -o -iname "*ic_launcher*.webp" -o -iname "*logo*.png" -o -iname "*logo*.webp" \) -exec convert logo.png -resize 256x256 {} \;
+          rm -f androidApp/src/main/res/mipmap-anydpi-v26/ic_launcher.xml androidApp/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - run: chmod +x gradlew && ./gradlew androidApp:assembleDebug --no-daemon
+      - run: |
+          echo "${{ secrets.SIGNING_KEY_BASE64 }}" | base64 -d > release.jks
+          APK=$(find androidApp/build/outputs/apk/debug -name "*universal*.apk" -o -name "*.apk" | head -n 1)
+          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
+          "$BUILD_TOOLS/zipalign" -v -p 4 "$APK" aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks release.jks --ks-key-alias "${{ secrets.SIGNING_KEY_ALIAS }}" --ks-pass pass:"${{ secrets.SIGNING_STORE_PASSWORD }}" --key-pass pass:"${{ secrets.SIGNING_KEY_PASSWORD }}" --out MySpotube-Celular-Auto-TV.apk aligned.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0-myspotube
+          files: MySpotube-Celular-Auto-TV.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
