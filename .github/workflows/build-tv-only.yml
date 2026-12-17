@@ -1,0 +1,38 @@
+name: Compilar Solo TV con Control Remoto
+on:
+  push:
+    branches: [ "tv-exclusivo" ]
+permissions:
+  contents: write
+jobs:
+  build-tv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - run: |
+          if [ -f androidApp/src/main/res/raw/custom_logo.svg ]; then
+            sudo apt-get update && sudo apt-get install -y librsvg2-bin imagemagick
+            rsvg-convert -w 512 -h 512 androidApp/src/main/res/raw/custom_logo.svg -o logo.png
+            find androidApp/src/main/res -type f \( -iname "*ic_launcher*.png" -o -iname "*ic_launcher*.webp" -o -iname "*logo*.png" \) -exec convert logo.png -resize 256x256 {} \;
+            rm -f androidApp/src/main/res/mipmap-anydpi-v26/ic_launcher.xml androidApp/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - run: chmod +x gradlew && ./gradlew androidApp:assembleDebug --no-daemon
+      - run: |
+          echo "${{ secrets.SIGNING_KEY_BASE64 }}" | base64 -d > release.jks
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
+          APK=$(find androidApp/build/outputs/apk/debug -name "*universal*.apk" | head -n 1)
+          [ -z "$APK" ] && APK=$(find androidApp/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          "$BT/zipalign" -f -p 4 "$APK" aligned.apk
+          "$BT/apksigner" sign --ks release.jks --ks-key-alias "${{ secrets.SIGNING_KEY_ALIAS }}" --ks-pass pass:"${{ secrets.SIGNING_STORE_PASSWORD }}" --key-pass pass:"${{ secrets.SIGNING_KEY_PASSWORD }}" --out MySpotube-TV.apk aligned.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0-myspotube
+          files: MySpotube-TV.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
