@@ -24,7 +24,7 @@ jobs:
       - run: chmod +x gradlew && ./gradlew androidApp:assembleDebug --no-daemon
       - run: |
           echo "${{ secrets.SIGNING_KEY_BASE64 }}" | base64 -d > release.jks
-          APK=$(find androidApp/build/outputs/apk/debug -name "*universal*.apk" -o -name "*.apk" | head -n 1)
+          APK=$(find androidApp/build/outputs/apk/debug -name "*universal*.apk" | head -n 1)
           BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
           "$BUILD_TOOLS/zipalign" -v -p 4 "$APK" aligned.apk
           "$BUILD_TOOLS/apksigner" sign --ks release.jks --ks-key-alias "${{ secrets.SIGNING_KEY_ALIAS }}" --ks-pass pass:"${{ secrets.SIGNING_STORE_PASSWORD }}" --key-pass pass:"${{ secrets.SIGNING_KEY_PASSWORD }}" --out MySpotube-Celular-Auto-TV.apk aligned.apk
