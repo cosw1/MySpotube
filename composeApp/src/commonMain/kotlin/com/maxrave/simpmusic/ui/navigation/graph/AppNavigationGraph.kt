@@ -49,7 +49,6 @@ internal inline fun <reified T : Any> NavGraphBuilder.screen(
             content(entry)
         }
     }
-    }
 }
 
 @Composable
