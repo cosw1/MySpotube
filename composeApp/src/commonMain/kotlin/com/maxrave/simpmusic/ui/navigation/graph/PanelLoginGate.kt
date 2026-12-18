@@ -16,6 +16,7 @@ import io.ktor.client.*
 import io.ktor.client.engine.cio.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
+import io.ktor.http.*
 import kotlinx.coroutines.*
 import kotlin.random.Random
 
@@ -33,7 +34,7 @@ fun PanelLoginGate(content: @Composable () -> Unit) {
     LaunchedEffect(unlocked, code) {
         while (unlocked && code.isNotEmpty()) {
             delay(120_000L)
-            try { client.get("$api?code=${code.trim()}&device_id=$devId&action=ping") } catch (_: Exception) {}
+            try { client.post(api) { contentType(ContentType.Application.FormUrlEncoded); setBody("code=${code.trim()}&device_id=$devId&action=login") } catch (_: Exception) {}
         }
     }
     if (unlocked) { content(); return }
@@ -73,7 +74,7 @@ fun PanelLoginGate(content: @Composable () -> Unit) {
                     scope.launch {
                         loading = true
                         try {
-                            val res = client.post(api) { setBody("{\"code\":\"${code.trim()}\",\"device_id\":\"$devId\",\"action\":\"login\"}") }.bodyAsText()
+                            val res = client.post(api) { contentType(ContentType.Application.FormUrlEncoded); setBody("code=${code.trim()}&device_id=$devId&action=login") }.bodyAsText()
                             if (res.contains("\"ok\":true") || res.contains("\"ok\": true")) unlocked = true
                             else {
                                 errorMsg = if (res.contains("limit")) "Límite de 5 dispositivos alcanzado" else "Código inválido o vencido"
