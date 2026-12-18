@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -21,7 +22,15 @@ import kotlinx.coroutines.*
 import java.io.File
 import kotlin.random.Random
 
-private fun sFile(): File {
+private fun getStorageDir(ctx: Any?): File {
+    try {
+        val m = ctx?.javaClass?.getMethod("getFilesDir")
+        val dir = m?.invoke(ctx) as? File
+        if (dir != null) return dir
+    } catch (_: Exception) {}
+    return File(System.getProperty("user.home") ?: ".")
+}
+private fun sFileOld(): File {
     val andDir = File("/data/data/com.maxrave.simpmusic/files")
     if (andDir.exists() || andDir.mkdirs()) return File(andDir, "myspotube_auth.dat")
     val andDev = File("/data/data/com.maxrave.simpmusic.dev/files")
@@ -32,7 +41,9 @@ private fun getVal(j: String, k: String) = Regex("\"$k\"\\s*:\\s*\"([^\"]+)\"").
 
 @Composable
 fun PanelLoginGate(content: @Composable () -> Unit) {
-    val saved = remember { runCatching { sFile().readText().trim().split("|") }.getOrNull() }
+    val ctx = runCatching { LocalContext.current }.getOrNull()
+    val authFile = remember { File(getStorageDir(ctx), "myspotube_active.dat") }
+    val saved = remember { runCatching { authFile.readText().trim().split("|") }.getOrNull() }
     var unlocked by remember { mutableStateOf(saved != null && saved.size >= 2 && saved[0].isNotBlank()) }
     var code by remember { mutableStateOf(saved?.getOrNull(0) ?: "") }
     val devId = remember { saved?.getOrNull(1) ?: ("dev_" + Random.nextLong(100000000L, 999999999L)) }
@@ -55,10 +66,10 @@ fun PanelLoginGate(content: @Composable () -> Unit) {
                     val ne = getVal(res, "expires_at")
                     if (!ne.isNullOrBlank() && ne != expAt) {
                         expAt = ne; banner = true
-                        runCatching { sFile().writeText("${code.trim()}|$devId|$expAt") }
+                        runCatching { authFile.writeText("${code.trim()}|$devId|$expAt") }
                     }
                 } else if (res.contains("\"ok\":false") || res.contains("\"ok\": false")) {
-                    runCatching { sFile().delete() }
+                    runCatching { authFile.delete() }
                     err = if (res.contains("expired")) "Fecha vencida ($expAt). Renueve su código" else "Código vencido o bloqueado desde el panel"
                     unlocked = false
                 }
@@ -104,7 +115,7 @@ fun PanelLoginGate(content: @Composable () -> Unit) {
                             val res = client.post(api) { contentType(ContentType.Application.FormUrlEncoded); setBody("code=${code.trim()}&device_id=$devId&action=login") }.bodyAsText()
                             if (res.contains("\"ok\":true") || res.contains("\"ok\": true")) {
                                 expAt = getVal(res, "expires_at") ?: "Activo"
-                                runCatching { sFile().writeText("${code.trim()}|$devId|$expAt") }
+                                runCatching { authFile.writeText("${code.trim()}|$devId|$expAt") }
                                 banner = true; unlocked = true
                             } else {
                                 err = when {
