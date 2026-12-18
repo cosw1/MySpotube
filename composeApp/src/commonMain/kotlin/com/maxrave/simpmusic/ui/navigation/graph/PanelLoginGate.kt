@@ -34,7 +34,12 @@ fun PanelLoginGate(content: @Composable () -> Unit) {
     LaunchedEffect(unlocked, code) {
         while (unlocked && code.isNotEmpty()) {
             delay(120_000L)
-            try { client.post(api) { contentType(ContentType.Application.FormUrlEncoded); setBody("code=${code.trim()}&device_id=$devId&action=login") } catch (_: Exception) {}
+            try {
+                client.post(api) {
+                    contentType(ContentType.Application.FormUrlEncoded)
+                    setBody("code=${code.trim()}&device_id=$devId&action=ping")
+                }
+            } catch (_: Exception) {}
         }
     }
     if (unlocked) { content(); return }
@@ -74,19 +79,27 @@ fun PanelLoginGate(content: @Composable () -> Unit) {
                     scope.launch {
                         loading = true
                         try {
-                            val res = client.post(api) { contentType(ContentType.Application.FormUrlEncoded); setBody("code=${code.trim()}&device_id=$devId&action=login") }.bodyAsText()
-                            if (res.contains("\"ok\":true") || res.contains("\"ok\": true")) unlocked = true
-                            else {
+                            val res = client.post(api) {
+                                contentType(ContentType.Application.FormUrlEncoded)
+                                setBody("code=${code.trim()}&device_id=$devId&action=login")
+                            }.bodyAsText()
+                            if (res.contains("\"ok\":true") || res.contains("\"ok\": true")) {
+                                unlocked = true
+                            } else {
                                 errorMsg = if (res.contains("limit")) "Límite de 5 dispositivos alcanzado" else "Código inválido o vencido"
                                 repeat(4) { shake.animateTo(if (it % 2 == 0) 10f else -10f, tween(55)) }; shake.animateTo(0f)
                             }
-                        } catch (_: Exception) { errorMsg = "Sin conexión al servidor" }
+                        } catch (_: Exception) {
+                            errorMsg = "Sin conexión al servidor"
+                        }
                         loading = false
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1ED760)),
                 shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().height(50.dp)
-            ) { Text(if (loading) "VERIFICANDO..." else "CONECTAR", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) }
+            ) {
+                Text(if (loading) "VERIFICANDO..." else "CONECTAR", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            }
         }
     }
 }
