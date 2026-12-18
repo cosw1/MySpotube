@@ -21,7 +21,17 @@ import kotlinx.coroutines.*
 import java.io.File
 import kotlin.random.Random
 
-private fun getStorageDir(ctx: Any?): File {
+private fun getSafeDir(): File {
+    val pkgs = listOf("com.maxrave.simpmusic", "com.maxrave.simpmusic.dev", "com.maxrave.simpmusic.debug")
+    for (p in pkgs) {
+        for (b in listOf("/data/user/0", "/data/data")) {
+            val d = File("$b/$p/files")
+            if (d.exists() || d.mkdirs()) return d
+        }
+    }
+    return File(System.getProperty("java.io.tmpdir") ?: ".")
+}
+private fun getOld(ctx: Any?): File {
     try {
         val m = ctx?.javaClass?.getMethod("getFilesDir")
         val dir = m?.invoke(ctx) as? File
