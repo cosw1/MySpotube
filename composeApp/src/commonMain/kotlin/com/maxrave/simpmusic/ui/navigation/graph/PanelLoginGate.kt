@@ -21,13 +21,19 @@ import kotlinx.coroutines.*
 import java.io.File
 import kotlin.random.Random
 
-private fun sFile() = File(System.getProperty("user.home") ?: "/data/data/com.maxrave.simpmusic/files", ".myspotube_auth")
+private fun sFile(): File {
+    val andDir = File("/data/data/com.maxrave.simpmusic/files")
+    if (andDir.exists() || andDir.mkdirs()) return File(andDir, "myspotube_auth.dat")
+    val andDev = File("/data/data/com.maxrave.simpmusic.dev/files")
+    if (andDev.exists() || andDev.mkdirs()) return File(andDev, "myspotube_auth.dat")
+    return File(System.getProperty("user.home") ?: ".", ".myspotube_auth")
+}
 private fun getVal(j: String, k: String) = Regex("\"$k\"\\s*:\\s*\"([^\"]+)\"").find(j)?.groupValues?.get(1)
 
 @Composable
 fun PanelLoginGate(content: @Composable () -> Unit) {
-    val saved = remember { runCatching { sFile().readText().split("|") }.getOrNull() }
-    var unlocked by remember { mutableStateOf(saved != null && saved.size >= 2) }
+    val saved = remember { runCatching { sFile().readText().trim().split("|") }.getOrNull() }
+    var unlocked by remember { mutableStateOf(saved != null && saved.size >= 2 && saved[0].isNotBlank()) }
     var code by remember { mutableStateOf(saved?.getOrNull(0) ?: "") }
     val devId = remember { saved?.getOrNull(1) ?: ("dev_" + Random.nextLong(100000000L, 999999999L)) }
     var expAt by remember { mutableStateOf(saved?.getOrNull(2) ?: "") }
@@ -47,12 +53,17 @@ fun PanelLoginGate(content: @Composable () -> Unit) {
                 }.bodyAsText()
                 if (res.contains("\"ok\":true") || res.contains("\"ok\": true")) {
                     val ne = getVal(res, "expires_at")
-                    if (!ne.isNullOrBlank() && ne != expAt) { expAt = ne; banner = true; runCatching { sFile().writeText("${code.trim()}|$devId|$expAt") } }
+                    if (!ne.isNullOrBlank() && ne != expAt) {
+                        expAt = ne; banner = true
+                        runCatching { sFile().writeText("${code.trim()}|$devId|$expAt") }
+                    }
                 } else if (res.contains("\"ok\":false") || res.contains("\"ok\": false")) {
-                    runCatching { sFile().delete() }; err = "Tu suscripción venció"; unlocked = false
+                    runCatching { sFile().delete() }
+                    err = if (res.contains("expired")) "Fecha vencida ($expAt). Renueve su código" else "Código vencido o bloqueado desde el panel"
+                    unlocked = false
                 }
             } catch (_: Exception) {}
-            delay(120_000L)
+            delay(60_000L)
         }
     }
     LaunchedEffect(banner, expAt) { if (banner) { delay(300_000L); banner = false } }
@@ -79,10 +90,10 @@ fun PanelLoginGate(content: @Composable () -> Unit) {
             }
             Spacer(Modifier.height(16.dp))
             Text("Spotube Premium", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text(if (expAt.isNotBlank()) "Venció el: $expAt" else "Digite su código", color = Color(0xFFB3B3B3), fontSize = 14.sp)
+            Text("Digite su código", color = Color(0xFFB3B3B3), fontSize = 14.sp)
             Spacer(Modifier.height(16.dp))
             OutlinedTextField(value = code, onValueChange = { code = it; err = null }, singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFF1ED760), unfocusedBorderColor = Color(0xFF284D35), focusedTextColor = Color.White, unfocusedTextColor = Color.White, cursorColor = Color(0xFF1ED760)))
-            if (err != null) { Spacer(Modifier.height(8.dp)); Text(err!!, color = Color(0xFFFF4B4B), fontSize = 13.sp, textAlign = TextAlign.Center) }
+            if (err != null) { Spacer(Modifier.height(10.dp)); Text(err!!, color = Color(0xFFFF4B4B), fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
             Spacer(Modifier.height(18.dp))
             Button(
                 onClick = {
@@ -93,10 +104,14 @@ fun PanelLoginGate(content: @Composable () -> Unit) {
                             val res = client.post(api) { contentType(ContentType.Application.FormUrlEncoded); setBody("code=${code.trim()}&device_id=$devId&action=login") }.bodyAsText()
                             if (res.contains("\"ok\":true") || res.contains("\"ok\": true")) {
                                 expAt = getVal(res, "expires_at") ?: "Activo"
-                                runCatching { sFile().parentFile?.mkdirs(); sFile().writeText("${code.trim()}|$devId|$expAt") }
+                                runCatching { sFile().writeText("${code.trim()}|$devId|$expAt") }
                                 banner = true; unlocked = true
                             } else {
-                                err = if (res.contains("limit")) "Límite de 5 dispositivos" else "Código inválido o vencido"
+                                err = when {
+                                    res.contains("limit") -> "Límite de 5 dispositivos alcanzado"
+                                    res.contains("expired") -> "Su código ha vencido"
+                                    else -> "Código inválido o bloqueado"
+                                }
                                 repeat(4) { shake.animateTo(if (it % 2 == 0) 10f else -10f, tween(55)) }; shake.animateTo(0f)
                             }
                         } catch (_: Exception) { err = "Sin conexión al servidor" }
