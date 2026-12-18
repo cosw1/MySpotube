@@ -18,31 +18,73 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import kotlinx.coroutines.*
+import java.io.File
 import kotlin.random.Random
+
+private fun sessionFile(): File = File(System.getProperty("user.home") ?: "/data/data/com.maxrave.simpmusic/files", ".myspotube_auth")
+private fun extractField(json: String, key: String): String? = Regex("\"$key\"\\s*:\\s*\"([^\"]+)\"").find(json)?.groupValues?.get(1)
 
 @Composable
 fun PanelLoginGate(content: @Composable () -> Unit) {
-    var unlocked by remember { mutableStateOf(false) }
-    var code by remember { mutableStateOf("") }
+    val saved = remember { runCatching { sessionFile().readText().split("|") }.getOrNull() }
+    var unlocked by remember { mutableStateOf(saved != null && saved.size >= 2) }
+    var code by remember { mutableStateOf(saved?.getOrNull(0) ?: "") }
+    val devId = remember { saved?.getOrNull(1) ?: ("dev_" + Random.nextLong(100000000L, 999999999L)) }
+    var expiresAt by remember { mutableStateOf(saved?.getOrNull(2) ?: "") }
+    var showBanner by remember { mutableStateOf(unlocked) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
-    val devId = remember { "dev_" + Random.nextLong(100000000L, 999999999L) }
     val scope = rememberCoroutineScope()
     val client = remember { HttpClient(CIO) }
     val api = "https://myspotube.coswbo.com/panel/api/check_code.php"
 
-    LaunchedEffect(unlocked, code) {
-        while (unlocked && code.isNotEmpty()) {
-            delay(120_000L)
-            try {
-                client.post(api) {
-                    contentType(ContentType.Application.FormUrlEncoded)
-                    setBody("code=${code.trim()}&device_id=$devId&action=ping")
+    LaunchedEffect(unlocked) {
+        if (unlocked && code.isNotEmpty()) {
+            launch {
+                while (unlocked) {
+                    try {
+                        val res = client.post(api) {
+                            contentType(ContentType.Application.FormUrlEncoded)
+                            setBody("code=${code.trim()}&device_id=$devId&action=ping")
+                        }.bodyAsText()
+                        if (res.contains("\"ok\":true") || res.contains("\"ok\": true")) {
+                            val newExp = extractField(res, "expires_at")
+                            if (!newExp.isNullOrBlank()) {
+                                if (newExp != expiresAt) { expiresAt = newExp; showBanner = true }
+                                runCatching { sessionFile().parentFile?.mkdirs(); sessionFile().writeText("${code.trim()}|$devId|$expiresAt") }
+                            }
+                        } else if (res.contains("\"ok\":false") || res.contains("\"ok\": false")) {
+                            runCatching { sessionFile().delete() }
+                            errorMsg = "Tu suscripción venció o fue desactivada"
+                            unlocked = false
+                        }
+                    } catch (_: Exception) {}
+                    delay(120_000L)
                 }
-            } catch (_: Exception) {}
+            }
         }
     }
-    if (unlocked) { content(); return }
+
+    LaunchedEffect(showBanner, expiresAt) {
+        if (showBanner) { delay(300_000L); showBanner = false }
+    }
+    if (unlocked) {
+        Box(Modifier.fillMaxSize()) {
+            content()
+            if (showBanner && expiresAt.isNotBlank()) {
+                Box(
+                    Modifier.align(Alignment.TopCenter).padding(top = 36.dp)
+                        .background(Color(0xE6111914), RoundedCornerShape(20.dp))
+                        .border(1.dp, Color(0xFF1ED760), RoundedCornerShape(20.dp))
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                ) {
+                    Text("Spotube Premium • Vence: $expiresAt", color = Color(0xFF1ED760), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        return
+    }
+
     val pulse by rememberInfiniteTransition().animateFloat(0.94f, 1.06f, infiniteRepeatable(tween(1200), RepeatMode.Reverse))
     val shake = remember { Animatable(0f) }
 
@@ -58,7 +100,7 @@ fun PanelLoginGate(content: @Composable () -> Unit) {
             }
             Spacer(Modifier.height(16.dp))
             Text("Spotube Premium", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text("Digite su código", color = Color(0xFFB3B3B3), fontSize = 15.sp)
+            Text(if (expiresAt.isNotBlank()) "Último vencimiento: $expiresAt" else "Digite su código", color = Color(0xFFB3B3B3), fontSize = 14.sp)
             Spacer(Modifier.height(16.dp))
             OutlinedTextField(
                 value = code, onValueChange = { code = it; errorMsg = null }, singleLine = true,
@@ -84,14 +126,16 @@ fun PanelLoginGate(content: @Composable () -> Unit) {
                                 setBody("code=${code.trim()}&device_id=$devId&action=login")
                             }.bodyAsText()
                             if (res.contains("\"ok\":true") || res.contains("\"ok\": true")) {
+                                val exp = extractField(res, "expires_at") ?: "Activo"
+                                expiresAt = exp
+                                runCatching { sessionFile().parentFile?.mkdirs(); sessionFile().writeText("${code.trim()}|$devId|$exp") }
+                                showBanner = true
                                 unlocked = true
                             } else {
                                 errorMsg = if (res.contains("limit")) "Límite de 5 dispositivos alcanzado" else "Código inválido o vencido"
                                 repeat(4) { shake.animateTo(if (it % 2 == 0) 10f else -10f, tween(55)) }; shake.animateTo(0f)
                             }
-                        } catch (_: Exception) {
-                            errorMsg = "Sin conexión al servidor"
-                        }
+                        } catch (_: Exception) { errorMsg = "Sin conexión al servidor" }
                         loading = false
                     }
                 },
