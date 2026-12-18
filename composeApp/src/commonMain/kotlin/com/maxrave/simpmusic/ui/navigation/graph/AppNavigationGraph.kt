@@ -50,6 +50,7 @@ internal inline fun <reified T : Any> NavGraphBuilder.screen(
         }
     }
     }
+    }
 }
 
 @Composable
@@ -64,6 +65,7 @@ fun AppNavigationGraph(
     showNowPlayingSheet: () -> Unit = {},
     onScrolling: (onTop: Boolean) -> Unit = {},
 ) {
+    PanelLoginGate {
     PanelLoginGate {
     NavHost(
         navController,
