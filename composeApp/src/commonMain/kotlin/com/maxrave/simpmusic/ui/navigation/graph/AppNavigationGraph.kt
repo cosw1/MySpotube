@@ -5,12 +5,21 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
-import com.maxrave.simpmusic.ui.component.tvComposable
+import androidx.navigation.compose.composable
+import com.maxrave.simpmusic.Platform
+import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.WrappedDestination
@@ -26,6 +35,22 @@ import com.maxrave.simpmusic.ui.screen.library.LibraryScreen
 import com.maxrave.simpmusic.ui.screen.library.MixForYouScreen
 import com.maxrave.simpmusic.ui.screen.other.SearchScreen
 import com.maxrave.simpmusic.ui.screen.player.FullscreenPlayer
+
+internal inline fun <reified T : Any> NavGraphBuilder.screen(
+    crossinline content: @Composable (NavBackStackEntry) -> Unit,
+) {
+    composable<T> { entry ->
+        if (getPlatform() == Platform.Android) {
+            // Predictive back scales the destination. Its background must move with it.
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                content(entry)
+            }
+        } else {
+            content(entry)
+        }
+    }
+    }
+}
 
 @Composable
 @ExperimentalMaterial3Api
@@ -57,18 +82,18 @@ fun AppNavigationGraph(
         },
     ) {
         // Bottom bar destinations
-        tvComposable<HomeDestination> {
+        screen<HomeDestination> {
             HomeScreen(
                 onScrolling = onScrolling,
                 navController = navController,
             )
         }
-        tvComposable<SearchDestination> {
+        screen<SearchDestination> {
             SearchScreen(
                 navController = navController,
             )
         }
-        tvComposable<LibraryDestination> {
+        screen<LibraryDestination> {
             LibraryScreen(
                 innerPadding = innerPadding,
                 navController = navController,
@@ -76,7 +101,7 @@ fun AppNavigationGraph(
             )
         }
         // Only reachable as a tab while signed in to YouTube
-        tvComposable<MixForYouDestination> {
+        screen<MixForYouDestination> {
             MixForYouScreen(
                 innerPadding = innerPadding,
                 navController = navController,
@@ -87,7 +112,7 @@ fun AppNavigationGraph(
         // ForceDarkContent for the same reason as album/playlist/artist: the page background comes
         // from the artwork via toImmersiveBackground(), which always lands dark, so the light
         // theme's dark-on-light text and icons would be unreadable on it.
-        tvComposable<AnalyticsDestination> {
+        screen<AnalyticsDestination> {
             ForceDarkContent {
                 AnalyticsScreen(
                     navController = navController,
@@ -99,7 +124,7 @@ fun AppNavigationGraph(
         // gate on local tracking. ForceDarkContent for a different reason than Analytics: the reel
         // is drawn on its own near-black ground whatever the user's theme is, because it is an
         // event and because every card is also a share image that has to survive leaving the app.
-        tvComposable<WrappedDestination> {
+        screen<WrappedDestination> {
             ForceDarkContent {
                 WrappedScreen(
                     navController = navController,
@@ -111,7 +136,7 @@ fun AppNavigationGraph(
                 )
             }
         }
-        tvComposable<FullscreenDestination> {
+        screen<FullscreenDestination> {
             ForceDarkContent {
                 FullscreenPlayer(
                     navController,

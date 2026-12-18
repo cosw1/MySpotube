@@ -6,7 +6,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.toRoute
-import com.maxrave.simpmusic.ui.component.tvComposable
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.BrowseDestination
@@ -29,7 +28,7 @@ fun NavGraphBuilder.listScreenGraph(
     innerPadding: PaddingValues,
     navController: NavController,
 ) {
-    tvComposable<AlbumDestination> { entry ->
+    screen<AlbumDestination> { entry ->
         val data = entry.toRoute<AlbumDestination>()
         ForceDarkContent {
             AlbumScreen(
@@ -38,7 +37,7 @@ fun NavGraphBuilder.listScreenGraph(
             )
         }
     }
-    tvComposable<ArtistDestination> { entry ->
+    screen<ArtistDestination> { entry ->
         val data = entry.toRoute<ArtistDestination>()
         ForceDarkContent {
             ArtistScreen(
@@ -47,7 +46,7 @@ fun NavGraphBuilder.listScreenGraph(
             )
         }
     }
-    tvComposable<LocalPlaylistDestination> { entry ->
+    screen<LocalPlaylistDestination> { entry ->
         val data = entry.toRoute<LocalPlaylistDestination>()
         ForceDarkContent {
             LocalPlaylistScreen(
@@ -56,7 +55,7 @@ fun NavGraphBuilder.listScreenGraph(
             )
         }
     }
-    tvComposable<MoreAlbumsDestination> { entry ->
+    screen<MoreAlbumsDestination> { entry ->
         val data = entry.toRoute<MoreAlbumsDestination>()
         MoreAlbumsScreen(
             innerPadding = innerPadding,
@@ -65,7 +64,7 @@ fun NavGraphBuilder.listScreenGraph(
             id = data.id,
         )
     }
-    tvComposable<BrowseDestination> { entry ->
+    screen<BrowseDestination> { entry ->
         val data = entry.toRoute<BrowseDestination>()
         BrowseScreen(
             innerPadding = innerPadding,
@@ -75,7 +74,7 @@ fun NavGraphBuilder.listScreenGraph(
             title = data.title,
         )
     }
-    tvComposable<PlaylistDestination> { entry ->
+    screen<PlaylistDestination> { entry ->
         val data = entry.toRoute<PlaylistDestination>()
         ForceDarkContent {
             PlaylistScreen(
@@ -85,7 +84,7 @@ fun NavGraphBuilder.listScreenGraph(
             )
         }
     }
-    tvComposable<PodcastDestination> { entry ->
+    screen<PodcastDestination> { entry ->
         val data = entry.toRoute<PodcastDestination>()
         ForceDarkContent {
             PodcastScreen(
