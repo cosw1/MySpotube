@@ -7,7 +7,6 @@ import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -41,8 +40,7 @@ private fun getVal(j: String, k: String) = Regex("\"$k\"\\s*:\\s*\"([^\"]+)\"").
 
 @Composable
 fun PanelLoginGate(content: @Composable () -> Unit) {
-    val ctx = runCatching { LocalContext.current }.getOrNull()
-    val authFile = remember { File(getStorageDir(ctx), "myspotube_active.dat") }
+    val authFile = remember { File(getSafeDir(), "myspotube_active.dat") }
     val saved = remember { runCatching { authFile.readText().trim().split("|") }.getOrNull() }
     var unlocked by remember { mutableStateOf(saved != null && saved.size >= 2 && saved[0].isNotBlank()) }
     var code by remember { mutableStateOf(saved?.getOrNull(0) ?: "") }

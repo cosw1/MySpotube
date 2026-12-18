@@ -1,5 +1,0 @@
-F="composeApp/src/commonMain/kotlin/com/maxrave/simpmusic/ui/navigation/graph/PanelLoginGate.kt"
-sed -i 's|import androidx.compose.ui.\*|import androidx.compose.ui.*\nimport androidx.compose.ui.platform.LocalContext|g' "$F"
-sed -i 's|private fun sFile(): File {|private fun getStorageDir(ctx: Any?): File {\n    try {\n        val m = ctx?.javaClass?.getMethod("getFilesDir")\n        val dir = m?.invoke(ctx) as? File\n        if (dir != null) return dir\n    } catch (_: Exception) {}\n    return File(System.getProperty("user.home") ?: ".")\n}\nprivate fun sFileOld(): File {|g' "$F"
-sed -i 's|val saved = remember { runCatching { sFile()|val ctx = runCatching { LocalContext.current }.getOrNull()\n    val authFile = remember { File(getStorageDir(ctx), "myspotube_active.dat") }\n    val saved = remember { runCatching { authFile|g' "$F"
-sed -i 's|sFile()|authFile|g' "$F"
