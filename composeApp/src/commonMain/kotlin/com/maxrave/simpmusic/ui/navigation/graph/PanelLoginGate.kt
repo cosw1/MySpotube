@@ -21,36 +21,20 @@ import kotlinx.coroutines.*
 import java.io.File
 import kotlin.random.Random
 
-private fun getSafeDir(): File {
-    val pkgs = listOf("com.maxrave.simpmusic", "com.maxrave.simpmusic.dev", "com.maxrave.simpmusic.debug")
-    for (p in pkgs) {
+private fun getSafeFile(): File {
+    for (p in listOf("com.maxrave.simpmusic", "com.maxrave.simpmusic.dev", "com.maxrave.simpmusic.debug")) {
         for (b in listOf("/data/user/0", "/data/data")) {
             val d = File("$b/$p/files")
-            if (d.exists() || d.mkdirs()) return d
+            if (d.exists() || d.mkdirs()) return File(d, "myspotube_active.dat")
         }
     }
-    return File(System.getProperty("java.io.tmpdir") ?: ".")
-}
-private fun getOld(ctx: Any?): File {
-    try {
-        val m = ctx?.javaClass?.getMethod("getFilesDir")
-        val dir = m?.invoke(ctx) as? File
-        if (dir != null) return dir
-    } catch (_: Exception) {}
-    return File(System.getProperty("user.home") ?: ".")
-}
-private fun sFileOld(): File {
-    val andDir = File("/data/data/com.maxrave.simpmusic/files")
-    if (andDir.exists() || andDir.mkdirs()) return File(andDir, "myspotube_auth.dat")
-    val andDev = File("/data/data/com.maxrave.simpmusic.dev/files")
-    if (andDev.exists() || andDev.mkdirs()) return File(andDev, "myspotube_auth.dat")
-    return File(System.getProperty("user.home") ?: ".", ".myspotube_auth")
+    return File(System.getProperty("java.io.tmpdir") ?: ".", "myspotube_active.dat")
 }
 private fun getVal(j: String, k: String) = Regex("\"$k\"\\s*:\\s*\"([^\"]+)\"").find(j)?.groupValues?.get(1)
 
 @Composable
 fun PanelLoginGate(content: @Composable () -> Unit) {
-    val authFile = remember { File(getSafeDir(), "myspotube_active.dat") }
+    val authFile = remember { getSafeFile() }
     val saved = remember { runCatching { authFile.readText().trim().split("|") }.getOrNull() }
     var unlocked by remember { mutableStateOf(saved != null && saved.size >= 2 && saved[0].isNotBlank()) }
     var code by remember { mutableStateOf(saved?.getOrNull(0) ?: "") }
@@ -66,20 +50,12 @@ fun PanelLoginGate(content: @Composable () -> Unit) {
     LaunchedEffect(unlocked) {
         while (unlocked && code.isNotEmpty()) {
             try {
-                val res = client.post(api) {
-                    contentType(ContentType.Application.FormUrlEncoded)
-                    setBody("code=${code.trim()}&device_id=$devId&action=ping")
-                }.bodyAsText()
+                val res = client.post(api) { contentType(ContentType.Application.FormUrlEncoded); setBody("code=${code.trim()}&device_id=$devId&action=ping") }.bodyAsText()
                 if (res.contains("\"ok\":true") || res.contains("\"ok\": true")) {
                     val ne = getVal(res, "expires_at")
-                    if (!ne.isNullOrBlank() && ne != expAt) {
-                        expAt = ne; banner = true
-                        runCatching { authFile.writeText("${code.trim()}|$devId|$expAt") }
-                    }
+                    if (!ne.isNullOrBlank() && ne != expAt) { expAt = ne; banner = true; runCatching { authFile.writeText("${code.trim()}|$devId|$expAt") } }
                 } else if (res.contains("\"ok\":false") || res.contains("\"ok\": false")) {
-                    runCatching { authFile.delete() }
-                    err = if (res.contains("expired")) "Fecha vencida ($expAt). Renueve su código" else "Código vencido o bloqueado desde el panel"
-                    unlocked = false
+                    runCatching { authFile.delete() }; err = "Fecha vencida o código bloqueado"; unlocked = false
                 }
             } catch (_: Exception) {}
             delay(60_000L)
@@ -123,14 +99,10 @@ fun PanelLoginGate(content: @Composable () -> Unit) {
                             val res = client.post(api) { contentType(ContentType.Application.FormUrlEncoded); setBody("code=${code.trim()}&device_id=$devId&action=login") }.bodyAsText()
                             if (res.contains("\"ok\":true") || res.contains("\"ok\": true")) {
                                 expAt = getVal(res, "expires_at") ?: "Activo"
-                                runCatching { authFile.writeText("${code.trim()}|$devId|$expAt") }
+                                runCatching { authFile.parentFile?.mkdirs(); authFile.writeText("${code.trim()}|$devId|$expAt") }
                                 banner = true; unlocked = true
                             } else {
-                                err = when {
-                                    res.contains("limit") -> "Límite de 5 dispositivos alcanzado"
-                                    res.contains("expired") -> "Su código ha vencido"
-                                    else -> "Código inválido o bloqueado"
-                                }
+                                err = if (res.contains("limit")) "Límite de 5 dispositivos" else "Código inválido o vencido"
                                 repeat(4) { shake.animateTo(if (it % 2 == 0) 10f else -10f, tween(55)) }; shake.animateTo(0f)
                             }
                         } catch (_: Exception) { err = "Sin conexión al servidor" }
