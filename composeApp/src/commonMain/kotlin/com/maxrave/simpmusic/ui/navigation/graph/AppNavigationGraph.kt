@@ -148,5 +148,4 @@ fun AppNavigationGraph(
             },
         )
     }
-    }
 }
