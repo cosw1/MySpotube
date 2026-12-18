@@ -28,7 +28,7 @@ fun PanelLoginGate(content: @Composable () -> Unit) {
     val devId = remember { "dev_" + Random.nextLong(100000000L, 999999999L) }
     val scope = rememberCoroutineScope()
     val client = remember { HttpClient(CIO) }
-    val api = "https://coswbo.com"
+    val api = "https://myspotube.coswbo.com/panel/api/check_code.php"
 
     LaunchedEffect(unlocked, code) {
         while (unlocked && code.isNotEmpty()) {
@@ -73,7 +73,7 @@ fun PanelLoginGate(content: @Composable () -> Unit) {
                     scope.launch {
                         loading = true
                         try {
-                            val res = client.get("$api?code=${code.trim()}&device_id=$devId&action=login").bodyAsText()
+                            val res = client.post(api) { setBody("{\"code\":\"${code.trim()}\",\"device_id\":\"$devId\",\"action\":\"login\"}") }.bodyAsText()
                             if (res.contains("\"ok\":true") || res.contains("\"ok\": true")) unlocked = true
                             else {
                                 errorMsg = if (res.contains("limit")) "Límite de 5 dispositivos alcanzado" else "Código inválido o vencido"
