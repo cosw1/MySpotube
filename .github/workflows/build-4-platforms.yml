@@ -1,0 +1,65 @@
+name: Compilar MySpotube 4 Plataformas
+on:
+  push:
+    branches: [ "dev", "main" ]
+permissions:
+  contents: write
+jobs:
+  android-tv-auto:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - run: |
+          if [ -f androidApp/src/main/res/raw/custom_logo.svg ]; then
+            sudo apt-get update && sudo apt-get install -y librsvg2-bin imagemagick
+            rsvg-convert -w 512 -h 512 androidApp/src/main/res/raw/custom_logo.svg -o logo.png
+            find androidApp/src/main/res -type f \( -iname "*ic_launcher*.png" -o -iname "*ic_launcher*.webp" \) -exec convert logo.png -resize 192x192 {} \;
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - run: chmod +x gradlew && ./gradlew androidApp:assembleDebug --no-daemon
+      - run: |
+          echo "${{ secrets.SIGNING_KEY_BASE64 }}" | base64 -d > release.jks
+          APK=$(find androidApp/build/outputs/apk/debug -name "*universal*.apk" -o -name "*.apk" | head -n 1)
+          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
+          "$BUILD_TOOLS/zipalign" -v -p 4 "$APK" aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks release.jks --ks-key-alias "${{ secrets.SIGNING_KEY_ALIAS }}" --ks-pass pass:"${{ secrets.SIGNING_STORE_PASSWORD }}" --key-pass pass:"${{ secrets.SIGNING_KEY_PASSWORD }}" --out MySpotube-Celular-Auto-TV.apk aligned.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0-myspotube
+          files: MySpotube-Celular-Auto-TV.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  windows-pc:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - run: ./gradlew :desktopApp:packageUberJarForCurrentOS --no-daemon
+      - run: |
+          mkdir -p win_out
+          cp desktopApp/build/compose/jars/*.jar win_out/MySpotube-Windows.jar
+          Compress-Archive -Path "win_out/*" -DestinationPath "MySpotube-Windows-PC.zip"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0-myspotube
+          files: MySpotube-Windows-PC.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+# Fri Dec 18 08:40:27 -04 2026
+# Fri Dec 18 11:31:49 -04 2026
+# Fri Dec 18 11:36:42 -04 2026
+# Fri Dec 18 12:31:09 -04 2026
+# Fri Dec 18 13:01:41 -04 2026
+# Fri Dec 18 13:42:02 -04 2026
+# Fri Dec 18 13:43:49 -04 2026
+# Fri Dec 18 14:14:47 -04 2026

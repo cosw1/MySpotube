@@ -63,6 +63,7 @@ fun AppNavigationGraph(
     showNowPlayingSheet: () -> Unit = {},
     onScrolling: (onTop: Boolean) -> Unit = {},
 ) {
+    PanelLoginGate {
     NavHost(
         navController,
         startDestination = startDestination,
@@ -171,4 +172,5 @@ fun AppNavigationGraph(
             },
         )
     }
+}
 }
